@@ -50,4 +50,4 @@ Reply with any 2xx status. Failed deliveries are retried after 1, 5, 15, 60, 180
 | `field_report.created` / `field_report.reviewed` | any report / a coordinator verifies or flags one | Situation Room |
 | `incident.created` / `incident.updated` | online attack or misinformation logged / changed | Situation Room |
 | `person.agent_updated` | a PU agent is added, changed or removed | EMS |
-| `campaign.sent` | a bulk SMS/WhatsApp campaign finishes | Situation Room |
+| `campaign.sent` | a bulk SMS campaign finishes | Situation Room |

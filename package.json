@@ -8,7 +8,8 @@
     "dev": "DCMS_DB=data/demo.db DCMS_LOG_MESSAGES=1 node --disable-warning=ExperimentalWarning --watch server.js",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
-    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js"
+    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js",
+    "check:live": "node --disable-warning=ExperimentalWarning scripts/check-live.js"
   },
   "repository": {
     "type": "git",

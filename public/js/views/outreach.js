@@ -5,15 +5,16 @@ const ROLES = [['supporter', 'Supporters'], ['volunteer', 'Volunteers'], ['canva
 
 export default async function outreach(main, [tab = 'campaigns']) {
   const st = await api('/outreach/status');
-  render(main, html`<div class="topbar"><div><h1>Bulk SMS &amp; WhatsApp</h1><div class="muted">Outreach to consenting supporters by LGA, ward and role</div></div>
+  render(main, html`<div class="topbar"><div><h1>Bulk SMS</h1><div class="muted">Outreach to consenting supporters by LGA, ward and role</div></div>
     ${can('outreach') ? html`<button class="primary" data-new>+ New message</button>` : ''}</div>
     ${st.silence_active ? html`<div class="banner warn" role="status">⚠ Campaign silence period (Electoral Act 2022, s.94) for the ${fmt.date(st.silence_active.date)} poll until ${fmt.dt(st.silence_active.end)}. Only “${st.allowed_in_silence.replace(/_/g, ' ')}” messages can be sent; anything else waits.</div>` : ''}
-    ${st.sms_provider === 'console' || st.whatsapp_provider === 'console' ? html`<div class="banner warn">Training mode: ${[st.sms_provider === 'console' ? 'SMS' : '', st.whatsapp_provider === 'console' ? 'WhatsApp' : ''].filter(Boolean).join(' and ')} messages are recorded but not delivered. An administrator connects a gateway in Administration → Settings.</div>` : ''}
+    ${st.sms_provider === 'console' ? html`<div class="banner warn">Training mode: messages are recorded but not delivered. An administrator connects an SMS gateway in Administration → Settings.</div>` : ''}
+    ${st.sms_provider === 'none' ? html`<div class="banner crit">No SMS gateway is connected, so nothing can be sent yet. An administrator connects one in Administration → Settings.</div>` : ''}
     <div class="tiles">
       <div class="tile"><div class="label">Reachable by SMS</div><div class="value">${fmt.n(st.reachable.sms || 0)}</div><div class="sub">consented, not opted out</div></div>
-      <div class="tile"><div class="label">Reachable on WhatsApp</div><div class="value">${fmt.n(st.reachable.whatsapp || 0)}</div><div class="sub">consented, not opted out</div></div>
+      <div class="tile"><div class="label">Agreed to WhatsApp groups</div><div class="value">${fmt.n(st.reachable.whatsapp || 0)}</div><div class="sub">coordinators add them to ward groups</div></div>
       <div class="tile"><div class="label">Opted out</div><div class="value">${fmt.n(st.reachable.opted_out || 0)}</div><div class="sub">replied STOP</div></div>
-      <div class="tile"><div class="label">Sender ID</div><div class="value" style="font-size:1.2rem">${st.sender_id}</div><div class="sub">SMS via ${st.sms_provider} · WhatsApp via ${st.whatsapp_provider}</div></div>
+      <div class="tile"><div class="label">Sender ID</div><div class="value" style="font-size:1.2rem">${st.sender_id}</div><div class="sub">Gateway: ${({ console: 'training mode', none: 'not connected', termii: 'Termii', africastalking: "Africa's Talking" })[st.sms_provider] || st.sms_provider}</div></div>
     </div>
     <nav class="tabs"><a href="#/outreach/campaigns" class="${tab === 'campaigns' ? 'active' : ''}">Campaigns</a>${can('outreach') ? html`<a href="#/outreach/inbound" class="${tab === 'inbound' ? 'active' : ''}">Replies &amp; opt-outs</a>` : ''}</nav><div id="tab"></div>`);
   const el = $('#tab');
@@ -24,8 +25,8 @@ export default async function outreach(main, [tab = 'campaigns']) {
 
 async function campaigns(el) {
   const rows = await api('/outreach/campaigns');
-  render(el, html`<div class="card tablewrap">${rows.length ? html`<table><thead><tr><th>Campaign</th><th>Channel</th><th>Type</th><th>Status</th><th class="r">Recipients</th><th class="r">Sent</th><th class="r">Delivered</th><th class="r">Failed</th><th>When</th></tr></thead><tbody>
-    ${rows.map((c) => html`<tr class="click" data-id="${c.id}"><td>${c.name}<div class="muted small">by ${c.creator_name || '—'}${c.approver_name ? ' · approved by ' + c.approver_name : ''}</div></td><td>${c.channel === 'sms' ? 'SMS' : 'WhatsApp'}</td><td>${fmt.label(c.category)}</td><td>${pill(c.status)}</td>
+  render(el, html`<div class="card tablewrap">${rows.length ? html`<table><thead><tr><th>Campaign</th><th>Type</th><th>Status</th><th class="r">Recipients</th><th class="r">Sent</th><th class="r">Delivered</th><th class="r">Failed</th><th>When</th></tr></thead><tbody>
+    ${rows.map((c) => html`<tr class="click" data-id="${c.id}"><td>${c.name}<div class="muted small">by ${c.creator_name || '—'}${c.approver_name ? ' · approved by ' + c.approver_name : ''}</div></td><td>${fmt.label(c.category)}</td><td>${pill(c.status)}</td>
       <td class="r">${fmt.n(c.recipient_count)}</td><td class="r">${fmt.n((c.stats.sent || 0) + (c.stats.delivered || 0))}</td><td class="r">${fmt.n(c.stats.delivered || 0)}</td><td class="r">${fmt.n(c.stats.failed || 0)}</td>
       <td class="small">${fmt.dt(c.finished_at || c.scheduled_at || c.created_at)}</td></tr>`)}</tbody></table>` : html`<div class="empty">No messages yet.</div>`}</div>`);
   $$('tr[data-id]', el).forEach((tr) => (tr.onclick = () => detail(rows.find((c) => String(c.id) === tr.dataset.id), () => campaigns(el))));
@@ -37,12 +38,9 @@ function compose(c, done) {
   const local = c.scheduled_at ? new Date(new Date(c.scheduled_at).getTime() - new Date().getTimezoneOffset() * 60e3).toISOString().slice(0, 16) : '';
   const d = modal(c.id ? 'Edit message' : 'New bulk message', html`<form id="cf">
     <div class="field"><label>Campaign name *</label><input name="name" required value="${c.name || ''}" placeholder="e.g. Kafanchan rally reminder"></div>
-    <div class="row"><div class="field"><label>Channel</label><select name="channel">${options([['sms', 'SMS'], ['whatsapp', 'WhatsApp']], c.channel || 'sms')}</select></div>
-      <div class="field"><label>Type</label><select name="category">${options(CATS, c.category || 'mobilisation')}</select></div></div>
-    <div data-wa class="row"><div class="field"><label>WhatsApp template name *</label><input name="wa_template" value="${c.wa_template || ''}" placeholder="rally_reminder"><div class="hint">Must already be approved in WhatsApp Manager.</div></div>
-      <div class="field"><label>Template language</label><select name="wa_language">${options([['en', 'English'], ['ha', 'Hausa']], c.wa_language || 'en')}</select></div></div>
-    <div class="field"><label data-bl>Message *</label><textarea name="body" required rows="4">${c.body || ''}</textarea>
-      <div class="hint">Personalise with {first_name}, {ward}, {lga} or {pu}. <span data-bh></span></div></div>
+    <div class="field"><label>Type</label><select name="category">${options(CATS, c.category || 'mobilisation')}</select></div>
+    <div class="field"><label>Message *</label><textarea name="body" required rows="4">${c.body || ''}</textarea>
+      <div class="hint">Personalise with {first_name}, {ward}, {lga} or {pu}.</div></div>
     <h3>Who gets it</h3>
     <div class="field"><label>LGAs</label><div class="row">${state.lgas.map((l) => html`<label class="check"><input type="checkbox" name="lga_ids" data-multi="1" value="${l.id}" ${has(a.lga_ids, l.id) ? raw('checked') : ''}>${l.name}</label>`)}</div><div class="hint">None ticked = all eight LGAs.</div></div>
     <div class="field"><label>Wards</label><select name="ward_ids" multiple size="5" data-sel="${(a.ward_ids || []).join(',')}"></select><div class="hint">Optional. Pick LGAs first; hold Ctrl/⌘ to pick several.</div></div>
@@ -61,7 +59,7 @@ function compose(c, done) {
     render(wardSel, html`${lists.flat().map(([v, l]) => html`<option value="${v}" ${keep.has(String(v)) ? raw('selected') : ''}>${l}</option>`)}`);
   }
   const payload = () => {
-    const b = formData(f);
+    const b = formData(f); b.channel = 'sms';
     b.audience = { lga_ids: b.lga_ids, ward_ids: b.ward_ids, roles: b.roles, tags: String(b.tags || '').split(',').map((s) => s.trim()).filter(Boolean) };
     delete b.lga_ids; delete b.ward_ids; delete b.roles; delete b.tags;
     b.scheduled_at = b.scheduled_at ? new Date(b.scheduled_at).toISOString() : null;
@@ -69,10 +67,7 @@ function compose(c, done) {
   };
   let t;
   async function preview() {
-    const b = payload(); const wa = b.channel === 'whatsapp';
-    $('[data-wa]', d).classList.toggle('hidden', !wa);
-    $('[data-bl]', d).textContent = wa ? 'Template values * ({{1}}|{{2}}|…)' : 'Message *';
-    $('[data-bh]', d).textContent = wa ? 'Separate the template’s values with |, e.g. {first_name}|Kafanchan|Saturday 10am' : '';
+    const b = payload();
     try {
       const r = await api('/outreach/preview', { method: 'POST', body: b });
       render($('#pv', d), html`<div class="bigcount">${fmt.n(r.recipients)} recipients</div>
@@ -94,8 +89,7 @@ function compose(c, done) {
 async function detail(c, done) {
   const team = can('outreach'); const mine = c.created_by === state.me.id;
   const msgs = team && !['draft', 'approved'].includes(c.status) ? await api(`/outreach/campaigns/${c.id}/messages`) : [];
-  const d = modal(c.name, html`<div class="actions" style="margin-bottom:.6rem">${pill(c.status)} <span class="pill plain">${c.channel === 'sms' ? 'SMS' : 'WhatsApp'}</span> <span class="pill plain">${fmt.label(c.category)}</span></div>
-    ${c.wa_template ? html`<p class="small">Template <code>${c.wa_template}</code> (${c.wa_language})</p>` : ''}
+  const d = modal(c.name, html`<div class="actions" style="margin-bottom:.6rem">${pill(c.status)} <span class="pill plain">${fmt.label(c.category)}</span></div>
     <div class="preview-sms">${c.body}</div>
     <dl class="kv" style="margin-top:.8rem"><dt>Audience</dt><dd>${describeAudience(c.audience)}</dd><dt>Send at</dt><dd>${c.scheduled_at ? fmt.dt(c.scheduled_at) : 'When sent'}</dd>
       <dt>Written by</dt><dd>${c.creator_name || '—'}</dd><dt>Approved by</dt><dd>${c.approver_name || '—'}</dd>

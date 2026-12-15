@@ -1,0 +1,27 @@
+[Unit]
+Description=SMK 2027 Digital Campaign Management System
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dcms
+Group=dcms
+WorkingDirectory=/opt/dcms
+EnvironmentFile=/etc/dcms.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+RestartSec=3
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/dcms
+ReadOnlyPaths=/var/backups/dcms
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

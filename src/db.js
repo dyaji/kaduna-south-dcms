@@ -15,8 +15,7 @@ const DEFAULT_SETTINGS = {
   silence_allowed_categories: 'agent_logistics',
   sms_sender_id: 'SMK2027',
   sms_opt_out_footer: 'Reply STOP to opt out.',
-  sms_provider: 'console',
-  whatsapp_provider: 'console',
+  sms_provider: 'console',            // 'none' on a new live database, see open()
   send_rate_per_minute: '600',
   incident_sla_minutes: JSON.stringify({ critical: 30, high: 120, medium: 360, low: 1440 }),
 };
@@ -30,7 +29,8 @@ function open(file) {
   const insLga = db.prepare('INSERT OR IGNORE INTO lgas (name) VALUES (?)');
   for (const n of LGAS) insLga.run(n);
   const insSet = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
-  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSet.run(k, v);
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSet.run(k, k === 'sms_provider' && process.env.NODE_ENV === 'production' ? 'none' : v);
+  db.prepare("DELETE FROM settings WHERE key = 'whatsapp_provider'").run();
 
   db.tx = (fn) => {
     db.exec('BEGIN IMMEDIATE');

@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up the DCMS database and photos
+
+[Service]
+Type=oneshot
+User=dcms
+Group=dcms
+EnvironmentFile=/etc/dcms.env
+ExecStart=/opt/dcms/deploy/backup.sh

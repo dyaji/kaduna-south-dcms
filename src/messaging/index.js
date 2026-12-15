@@ -6,8 +6,8 @@ const PROVIDERS = {
   console: require('./providers/console'),
   termii: require('./providers/termii'),
   africastalking: require('./providers/africastalking'),
-  whatsapp_cloud: require('./providers/whatsapp_cloud'),
 };
+const live = require('../live');
 const MAX_ATTEMPTS = 3;
 const OPT_OUT = /^\s*(stop|unsubscribe|end|cancel|quit|opt\s*out|stop\s*smk)\s*[.!]*\s*$/i;
 const OPT_IN = /^\s*(start|join|subscribe|smk|yes)\s*[.!]*\s*$/i;
@@ -86,6 +86,8 @@ function composeBody(db, campaign, person) {
 // ---------------------------------------------------------------- queueing
 function queueCampaign(db, campaign, { lgaLimit } = {}) {
   if (campaign.status !== 'approved') throw bad('Only an approved campaign can be sent');
+  if (campaign.channel !== 'sms') throw bad(WHATSAPP_OFF);
+  try { providerFor(db, 'sms'); } catch (e) { throw bad(e.message + '. An administrator connects one in Settings.'); }
   const gate = categoryAllowedNow(db, campaign.category, campaign.scheduled_at ? new Date(campaign.scheduled_at) : new Date());
   if (!gate.ok) throw bad(`Campaign silence period (election of ${gate.window.date}) — only ${db.setting('silence_allowed_categories')} messages may go out until ${gate.window.end}`);
   return db.tx(() => {
@@ -98,10 +100,15 @@ function queueCampaign(db, campaign, { lgaLimit } = {}) {
   });
 }
 
+// Meta's WhatsApp Business Messaging Policy bars political campaigns from the WhatsApp Business
+// Platform, so the DCMS sends bulk messages by SMS only.
+const WHATSAPP_OFF = "Bulk WhatsApp is switched off: Meta's WhatsApp Business policy does not allow political campaigns to use the WhatsApp Business Platform. Use SMS.";
 function providerFor(db, channel) {
-  const name = db.setting(channel === 'whatsapp' ? 'whatsapp_provider' : 'sms_provider') || 'console';
+  if (channel !== 'sms') throw new Error(WHATSAPP_OFF);
+  const name = db.setting('sms_provider') || 'none';
+  if (name === 'console' && live.isLive()) throw new Error('Training-mode sending is not allowed on the live system');
   const p = PROVIDERS[name];
-  if (!p) throw new Error(`Unknown provider ${name}`);
+  if (!p) throw new Error('No SMS gateway is connected');
   return p;
 }
 
@@ -169,4 +176,4 @@ function handleInbound(db, channel, from, text) {
   return { action, person_id: pid };
 }
 
-module.exports = { PROVIDERS, silenceWindows, activeSilence, categoryAllowedNow, parseAudience, resolveAudience, audienceQuery, render, smsSegments, composeBody, queueCampaign, tick, applyReceipt, handleInbound };
+module.exports = { WHATSAPP_OFF, PROVIDERS, silenceWindows, activeSilence, categoryAllowedNow, parseAudience, resolveAudience, audienceQuery, render, smsSegments, composeBody, queueCampaign, tick, applyReceipt, handleInbound };

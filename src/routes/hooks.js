@@ -1,7 +1,6 @@
 'use strict';
 // Callbacks from SMS / WhatsApp providers. Configure the provider with
 //   https://<host>/hooks/<path>?token=<DCMS_HOOK_TOKEN>
-// WhatsApp may instead be verified by X-Hub-Signature-256 when WA_APP_SECRET is set.
 const crypto = require('node:crypto');
 const express = require('express');
 const M = require('../messaging');
@@ -26,26 +25,5 @@ module.exports = (db) => {
     res.json(M.handleInbound(db, 'sms', b.from || b.sender || b.msisdn, b.text ?? b.message ?? b.sms));
   });
 
-  // WhatsApp Cloud API
-  r.get('/whatsapp', (req, res) => {
-    if (req.query['hub.mode'] === 'subscribe' && process.env.WA_VERIFY_TOKEN && req.query['hub.verify_token'] === process.env.WA_VERIFY_TOKEN) return res.send(String(req.query['hub.challenge']));
-    res.sendStatus(403);
-  });
-  r.post('/whatsapp', (req, res) => {
-    const secret = process.env.WA_APP_SECRET;
-    if (secret) {
-      const sig = String(req.headers['x-hub-signature-256'] || '');
-      const want = 'sha256=' + crypto.createHmac('sha256', secret).update(req.rawBody || '').digest('hex');
-      if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return res.sendStatus(401);
-    } else if (!tokenOk(req)) return res.sendStatus(401);
-    for (const entry of req.body?.entry || []) {
-      for (const ch of entry.changes || []) {
-        const v = ch.value || {};
-        for (const s of v.statuses || []) M.applyReceipt(db, s.id, s.status, s.errors?.[0]?.title);
-        for (const m of v.messages || []) M.handleInbound(db, 'whatsapp', m.from, m.text?.body ?? m.button?.text ?? '');
-      }
-    }
-    res.sendStatus(200);
-  });
   return r;
 };

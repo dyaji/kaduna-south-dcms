@@ -6,6 +6,7 @@ const path = require('node:path');
 const { open } = require('../src/db');
 const { hashPassword } = require('../src/auth');
 
+if (process.env.NODE_ENV === 'production') { console.error('Demo data cannot be loaded in live mode.'); process.exit(1); }
 const file = process.env.DCMS_DB || path.join(__dirname, '..', 'data', 'demo.db');
 if (/dcms\.db$/.test(file) && process.env.FORCE !== '1') { console.error('Refusing to seed demo data into dcms.db. Use DCMS_DB=data/demo.db.'); process.exit(1); }
 const db = open(file);

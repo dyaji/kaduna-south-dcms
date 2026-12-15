@@ -2,12 +2,22 @@ import { api, html, raw, render, $, $$, fmt, pill, modal, formData, options, toa
 
 const ROLES = [['admin', 'Administrator (ICT Directorate)'], ['social', 'Social media team'], ['outreach', 'Outreach (SMS/WhatsApp)'], ['field_coord', 'Field coordinator'], ['canvasser', 'Canvasser'], ['council', 'Campaign Council (view only)']];
 
-export default async function admin(main, [tab = 'users']) {
-  const tabs = [['users', 'Users'], ['settings', 'Settings'], ['geo', 'Geography'], ['integration', 'EMS & Situation Room'], ['audit', 'Audit log']];
+export default async function admin(main, [tab = 'golive']) {
+  const tabs = [['golive', 'Go-live checklist'], ['users', 'Users'], ['settings', 'Settings'], ['geo', 'Geography'], ['integration', 'EMS & Situation Room'], ['audit', 'Audit log']];
   render(main, html`<div class="topbar"><div><h1>Administration</h1><div class="muted">Directorate of ICT &amp; Digital Campaign</div></div></div>
     <nav class="tabs">${tabs.map(([k, l]) => html`<a href="#/admin/${k}" class="${k === tab ? 'active' : ''}">${l}</a>`)}</nav><div id="tab"></div>`);
   const el = $('#tab');
-  return ({ users, settings, geo, integration, audit }[tab] || users)(el);
+  return ({ golive, users, settings, geo, integration, audit }[tab] || users)(el);
+}
+
+async function golive(el) {
+  const r = await api('/admin/readiness');
+  const row = (c) => html`<tr><td>${c.ok ? html`<span class="pill good">Done</span>` : c.level === 'blocker' ? html`<span class="pill critical">Must fix</span>` : html`<span class="pill warning">Should fix</span>`}</td>
+    <td><strong>${c.title}</strong>${c.fix ? html`<div class="small muted">${c.fix}</div>` : ''}</td></tr>`;
+  render(el, html`${r.ready ? html`<div class="banner warn" style="background:var(--accent-soft);border-color:var(--accent);color:inherit">✓ Every launch requirement is met.</div>`
+      : html`<div class="banner crit">${r.blockers} item${r.blockers > 1 ? 's' : ''} must be fixed before launch.</div>`}
+    <div class="card tablewrap"><table><tbody>${r.checks.filter((c) => !c.ok).concat(r.checks.filter((c) => c.ok)).map(row)}</tbody></table></div>
+    <p class="muted small">See docs/GO-LIVE.md for the full launch plan.</p>`);
 }
 
 async function users(el) {
@@ -37,7 +47,7 @@ function editUser(u, done) {
 }
 
 async function settings(el) {
-  const { settings: s, silence_windows: w } = await api('/admin/settings');
+  const { settings: s, silence_windows: w, live } = await api('/admin/settings');
   const sla = JSON.parse(s.incident_sla_minutes || '{}');
   render(el, html`<form id="sf" class="card" style="max-width:760px">
     <h2>Campaign</h2>
@@ -48,8 +58,8 @@ async function settings(el) {
       <div class="field"><label>Message types allowed in silence</label><input name="silence_allowed_categories" value="${s.silence_allowed_categories}"></div></div>
     ${w.length ? html`<p class="small muted">Silence windows: ${w.map((x) => `${fmt.dt(x.start)} → ${fmt.dt(x.end)}`).join('; ')}</p>` : ''}
     <h2 style="margin-top:1rem">Messaging</h2>
-    <div class="row"><div class="field"><label>SMS gateway</label><select name="sms_provider">${options([['console', 'Training mode (no delivery)'], ['termii', 'Termii'], ['africastalking', "Africa's Talking"]], s.sms_provider)}</select></div>
-      <div class="field"><label>WhatsApp</label><select name="whatsapp_provider">${options([['console', 'Training mode (no delivery)'], ['whatsapp_cloud', 'WhatsApp Cloud API (Meta)']], s.whatsapp_provider)}</select></div></div>
+    <div class="row"><div class="field"><label>SMS gateway</label><select name="sms_provider">${options([['none', 'Not connected'], ...(live ? [] : [['console', 'Training mode (no delivery)']]), ['termii', 'Termii'], ['africastalking', "Africa's Talking"]], s.sms_provider)}</select></div></div>
+    <p class="hint">There is no bulk WhatsApp: Meta's WhatsApp Business policy does not allow political campaigns on its business platform. Use the campaign's WhatsApp Channel (Social media) and ward WhatsApp groups run by coordinators.</p>
     <div class="row"><div class="field"><label>SMS sender ID</label><input name="sms_sender_id" value="${s.sms_sender_id}" maxlength="11"><div class="hint">Must be registered with the gateway (NCC rules).</div></div>
       <div class="field"><label>Opt-out footer on every SMS</label><input name="sms_opt_out_footer" value="${s.sms_opt_out_footer}"></div>
       <div class="field"><label>Send rate (messages / minute)</label><input type="number" min="1" name="send_rate_per_minute" value="${s.send_rate_per_minute}"></div></div>

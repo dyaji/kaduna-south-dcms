@@ -5,9 +5,20 @@ const { createApp } = require('./src/app');
 const messaging = require('./src/messaging');
 const webhooks = require('./src/webhooks');
 const { hashPassword } = require('./src/auth');
+const live = require('./src/live');
 
 const dbFile = process.env.DCMS_DB || path.join(__dirname, 'data', 'dcms.db');
 const db = open(dbFile);
+
+// Live mode refuses to run with demo data or without the gateway callback token.
+if (live.isLive()) {
+  const problems = [];
+  const demo = live.demoDataFound(db);
+  if (demo) problems.push(`the database ${dbFile} contains demo data (${JSON.stringify(demo)}); use a fresh database file`);
+  if ((process.env.DCMS_HOOK_TOKEN || '').length < 24) problems.push('DCMS_HOOK_TOKEN must be set to at least 24 random characters');
+  if (db.setting('sms_provider') === 'console') { db.setSetting('sms_provider', 'none'); console.log('Training-mode SMS switched off for live mode; connect a gateway in Settings.'); }
+  if (problems.length) { console.error('Refusing to start in live mode:\n - ' + problems.join('\n - ')); process.exit(1); }
+}
 
 // First start: create the admin account from env, or say how to.
 if (!db.prepare('SELECT COUNT(*) n FROM users').get().n) {

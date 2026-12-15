@@ -25,7 +25,7 @@ async function list(el, offset = 0) {
       <div><label>Search</label><input type="search" name="q" placeholder="Name or phone"></div>
       ${geoFields({}, { pu: false })}
       <div><label>Role</label><select name="role">${options(ROLES, '', { blank: 'All roles' })}</select></div>
-      <div><label>Can message</label><select name="consent">${options([['sms', 'SMS consent'], ['whatsapp', 'WhatsApp consent'], ['none', 'No consent / opted out']], '', { blank: 'Anyone' })}</select></div>
+      <div><label>Can message</label><select name="consent">${options([['sms', 'SMS consent'], ['whatsapp', 'WhatsApp group consent'], ['none', 'No consent / opted out']], '', { blank: 'Anyone' })}</select></div>
     </form><div id="pl"></div>`);
     await wireGeo(el);
     let t; $('#pf', el).oninput = () => { clearTimeout(t); t = setTimeout(() => list(el), 300); };
@@ -40,7 +40,7 @@ async function list(el, offset = 0) {
     ${r.rows.map((p) => html`<tr class="click" data-id="${p.id}"><td>${p.full_name}${p.tags ? html`<div class="muted small">${p.tags.split(',').join(' · ')}</div>` : ''}</td><td class="num">${fmt.phone(p.phone)}</td>
       <td>${fmt.label(p.role)}${p.role === 'pu_agent' ? html`<div>${pill(p.agent_status)}</div>` : ''}</td><td>${p.lga_name || '—'}<div class="muted small">${p.ward_name || ''}</div></td>
       <td class="small">${p.pu_code ? p.pu_code + ' ' : ''}${p.pu_name || '—'}</td>
-      <td class="small">${p.opted_out_at ? html`<span class="pill critical">Opted out</span>` : [p.consent_sms ? 'SMS' : '', p.consent_whatsapp ? 'WhatsApp' : ''].filter(Boolean).join(' + ') || html`<span class="muted">No consent</span>`}</td>
+      <td class="small">${p.opted_out_at ? html`<span class="pill critical">Opted out</span>` : [p.consent_sms ? 'SMS' : '', p.consent_whatsapp ? 'WA groups' : ''].filter(Boolean).join(' + ') || html`<span class="muted">No consent</span>`}</td>
       <td class="small">${fmt.date(p.created_at)}</td></tr>`)}</tbody></table>` : html`<div class="empty">No one matches.</div>`}
     <div class="actions" style="margin-top:.75rem">${offset > 0 ? html`<button data-pg="${Math.max(0, offset - 50)}">‹ Previous</button>` : ''}${offset + 50 < r.total ? html`<button data-pg="${offset + 50}">Next ›</button>` : ''}</div></div>`);
   $$('[data-pg]', el).forEach((b) => (b.onclick = () => list(el, Number(b.dataset.pg))));
@@ -62,7 +62,7 @@ function edit(p, done) {
     <div class="field"><label>Tags</label><input name="tags" value="${p.tags || ''}" placeholder="youth, women, farmers"><div class="hint">Comma-separated. Use them to target messages.</div></div>
     <fieldset style="border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 .8rem"><legend class="small"><strong>Consent to receive campaign messages</strong></legend>
       <label class="check"><input type="checkbox" name="consent_sms" ${p.consent_sms ? raw('checked') : ''}>Agreed to receive SMS from the SMK 2027 campaign</label>
-      <label class="check"><input type="checkbox" name="consent_whatsapp" ${p.consent_whatsapp ? raw('checked') : ''}>Agreed to receive WhatsApp messages</label>
+      <label class="check"><input type="checkbox" name="consent_whatsapp" ${p.consent_whatsapp ? raw('checked') : ''}>Agreed to be added to the campaign's WhatsApp groups</label>
       <div class="hint">Only tick if the person said yes. They can reply STOP at any time.${p.opted_out_at ? html` <strong>Opted out on ${fmt.date(p.opted_out_at)}</strong> — ticking again records fresh consent.` : ''}${p.consent_at ? ` Consent recorded ${fmt.date(p.consent_at)} (${p.consent_source || 'form'}).` : ''}</div></fieldset>
     <div class="field"><label>Notes</label><textarea name="notes" rows="2">${p.notes || ''}</textarea></div>
     ${canEdit ? html`<div class="actions"><button class="primary">${p.id ? 'Save changes' : 'Register'}</button>${p.id && state.me.role === 'admin' ? html`<button type="button" class="danger" data-del>Erase record</button>` : ''}</div>` : ''}

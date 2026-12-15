@@ -14,7 +14,8 @@ module.exports = (db) => {
   function fields(b, cur = {}) {
     const pick = (k) => (b[k] !== undefined ? b[k] : cur[k]);
     const name = str(pick('name'), 120); if (!name) throw bad('Campaign name is required');
-    const channel = oneOf(pick('channel'), ['sms', 'whatsapp'], 'channel'); if (!channel) throw bad('Channel is required');
+    const channel = pick('channel') || 'sms';
+    if (channel !== 'sms') throw bad(M.WHATSAPP_OFF);
     const category = oneOf(pick('category') || 'general', CATEGORIES, 'category');
     const body = str(pick('body'), 1600); if (!body) throw bad('Message text is required');
     const tpl = str(pick('wa_template'), 100);
@@ -42,7 +43,8 @@ module.exports = (db) => {
 
   r.post('/preview', team, (req, res) => {
     const b = req.body || {};
-    const channel = b.channel === 'whatsapp' ? 'whatsapp' : 'sms';
+    if (b.channel && b.channel !== 'sms') throw bad(M.WHATSAPP_OFF);
+    const channel = 'sms';
     const people = M.resolveAudience(db, b.audience, channel, lgaScope(req));
     const sample = people.slice(0, 3).map((p) => ({ to: p.phone, name: p.full_name, body: M.composeBody(db, { channel, body: String(b.body || '') }, p) }));
     const segs = channel === 'sms' && sample[0] ? M.smsSegments(sample[0].body) : (channel === 'sms' ? M.smsSegments(M.composeBody(db, { channel, body: String(b.body || '') }, { full_name: 'Friend' })) : null);
@@ -102,7 +104,7 @@ module.exports = (db) => {
   });
   r.get('/status', requireRole('outreach', 'council'), (_req, res) => {
     res.json({
-      sms_provider: db.setting('sms_provider'), whatsapp_provider: db.setting('whatsapp_provider'), sender_id: db.setting('sms_sender_id'),
+      sms_provider: db.setting('sms_provider'), sender_id: db.setting('sms_sender_id'), live: require('../live').isLive(),
       silence_windows: M.silenceWindows(db), silence_active: M.activeSilence(db), allowed_in_silence: db.setting('silence_allowed_categories'),
       reachable: db.prepare('SELECT SUM(consent_sms=1 AND opted_out_at IS NULL) sms, SUM(consent_whatsapp=1 AND opted_out_at IS NULL) whatsapp, SUM(opted_out_at IS NOT NULL) opted_out FROM people').get(),
     });

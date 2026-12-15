@@ -5,7 +5,7 @@ const VIEWS = {
   dashboard: { label: 'Dashboard', icon: '▦', roles: ['social', 'outreach', 'field_coord', 'council'], load: () => import('./views/dashboard.js') },
   social: { label: 'Social media', icon: '◎', roles: ['social', 'council'], load: () => import('./views/social.js') },
   people: { label: 'Supporters & agents', icon: '☰', roles: ['field_coord', 'outreach', 'canvasser'], load: () => import('./views/people.js') },
-  outreach: { label: 'SMS & WhatsApp', icon: '✉', roles: ['outreach', 'council'], load: () => import('./views/outreach.js') },
+  outreach: { label: 'Bulk SMS', icon: '✉', roles: ['outreach', 'council'], load: () => import('./views/outreach.js') },
   field: { label: 'Field reports', icon: '⚑', roles: ['field_coord', 'canvasser', 'council'], load: () => import('./views/field.js') },
   admin: { label: 'Administration', icon: '⚙', roles: [], load: () => import('./views/admin.js') },
 };

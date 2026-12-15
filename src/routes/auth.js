@@ -27,7 +27,7 @@ module.exports = (db) => {
     const s = createSession(db, u.id);
     db.prepare('UPDATE users SET last_login_at=? WHERE id=?').run(now(), u.id);
     audit(db, { actor: `user:${u.id}` }, 'login', 'user', u.id);
-    const secure = req.secure ? '; Secure' : '';
+    const secure = req.secure || process.env.NODE_ENV === 'production' ? '; Secure' : '';
     res.setHeader('Set-Cookie', `${COOKIE}=${encodeURIComponent(s.token)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_HOURS * 3600}${secure}`);
     // token is also returned for non-browser clients (Authorization: Bearer)
     res.json({ user: { id: u.id, username: u.username, full_name: u.full_name, role: u.role, lga_id: u.lga_id }, token: s.token, expires_at: s.expires });

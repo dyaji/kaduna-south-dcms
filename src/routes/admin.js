@@ -5,6 +5,7 @@ const { ROLES, hashPassword, checkPasswordStrength, requireRole, requireUser } =
 const { audit } = require('../audit');
 const { DEFAULT_SETTINGS } = require('../db');
 const { silenceWindows, activeSilence } = require('../messaging');
+const live = require('../live');
 
 const PUBLIC_SETTINGS = ['campaign_name', 'election_date', 'sms_sender_id', 'sms_opt_out_footer', 'incident_sla_minutes'];
 
@@ -55,7 +56,7 @@ module.exports = (db) => {
     const rows = db.prepare('SELECT key, value FROM settings').all();
     const all = Object.fromEntries(rows.map((x) => [x.key, x.value]));
     const out = req.user.role === 'admin' ? all : Object.fromEntries(PUBLIC_SETTINGS.map((k) => [k, all[k]]));
-    res.json({ settings: out, silence_windows: silenceWindows(db), silence_active: activeSilence(db) });
+    res.json({ settings: out, silence_windows: silenceWindows(db), silence_active: activeSilence(db), live: live.isLive() });
   });
 
   r.put('/settings', admin, (req, res) => {
@@ -64,12 +65,20 @@ module.exports = (db) => {
       if (!(k in DEFAULT_SETTINGS)) throw bad(`Unknown setting ${k}`);
       if (k === 'election_date' && v && !String(v).split(',').every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.trim()))) throw bad('election_date: YYYY-MM-DD, comma-separated for several polls');
       if (k === 'sms_sender_id' && v && !/^[A-Za-z0-9 ]{3,11}$/.test(v)) throw bad('SMS sender ID: 3-11 letters or digits');
+      if (k === 'sms_provider') {
+        const allowed = ['none', ...Object.keys(live.SMS_GATEWAYS), ...(live.isLive() ? [] : ['console'])];
+        if (!allowed.includes(v)) throw bad(live.isLive() && v === 'console' ? 'Training mode cannot be used on the live system' : `sms_provider must be one of ${allowed.join(', ')}`);
+        const miss = live.missingKeys(v);
+        if (miss.length) throw bad(`Set ${miss.join(', ')} in the server environment (/etc/dcms.env) and restart before choosing this gateway`);
+      }
       if (k === 'incident_sla_minutes') { try { JSON.parse(v); } catch { throw bad('incident_sla_minutes must be JSON'); } }
       db.setSetting(k, v ?? '');
     }
     audit(db, req, 'update', 'settings', null, b);
     res.json({ ok: true });
   });
+
+  r.get('/readiness', admin, (req, res) => res.json(live.readiness(db, { https: req.secure })));
 
   r.get('/audit', admin, (req, res) => {
     const limit = Math.min(500, int(req.query.limit) || 100);

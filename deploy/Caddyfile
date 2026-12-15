@@ -1,0 +1,10 @@
+# Caddy gets and renews the HTTPS certificate automatically.
+# Replace dcms.example.ng with your domain (its DNS A record must point at this server).
+dcms.example.ng {
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	reverse_proxy 127.0.0.1:8080
+	header Strict-Transport-Security "max-age=31536000"
+}
