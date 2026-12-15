@@ -1,0 +1,29 @@
+{
+  "name": "kaduna-south-dcms",
+  "version": "0.1.0",
+  "description": "SMK 2027 Digital Campaign Management System (Kaduna South Senatorial District)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "dev": "DCMS_DB=data/demo.db DCMS_LOG_MESSAGES=1 node --disable-warning=ExperimentalWarning --watch server.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "create-admin": "node --disable-warning=ExperimentalWarning scripts/create-admin.js",
+    "seed:demo": "node --disable-warning=ExperimentalWarning scripts/seed-demo.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dyaji/kaduna-south-dcms.git"
+  },
+  "license": "UNLICENSED",
+  "bugs": {
+    "url": "https://github.com/dyaji/kaduna-south-dcms/issues"
+  },
+  "homepage": "https://github.com/dyaji/kaduna-south-dcms#readme",
+  "dependencies": {
+    "express": "^4.22.3"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.5"
+  }
+}
